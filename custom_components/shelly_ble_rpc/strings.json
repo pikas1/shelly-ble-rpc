@@ -4,13 +4,13 @@
     "step": {
       "user": {
         "title": "Add Shelly BLE Relay",
-        "description": "Select the Shelly Bluetooth device to add. If it is already bonded to Home Assistant, the existing bond will be validated automatically. This works over a local Bluetooth adapter or an ESPHome Bluetooth proxy.",
+        "description": "Select the Shelly Bluetooth device to add. Home Assistant checks whether it can access BLE RPC and prompts for pairing when needed. Compatible Gen2 devices on firmware 1.x can use BLE RPC without Bluetooth pairing.",
         "data": {
           "name": "Name",
           "address": "Bluetooth address"
         },
         "data_description": {
-          "address": "Select a discovered Shelly Bluetooth device. If the device is not already paired, you will be prompted to enable Bluetooth pairing mode."
+          "address": "Select a discovered Shelly Bluetooth device within range of the local adapter or ESPHome Bluetooth proxy."
         }
       },
       "pairing": {

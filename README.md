@@ -1,6 +1,6 @@
 # Shelly BLE RPC
 
-Shelly BLE RPC is a Home Assistant custom integration for controlling compatible Shelly Gen3 and Gen4 devices directly over Bluetooth Low Energy RPC. Shelly firmware 2.0.0 or newer is required. Gen2 compatibility may be possible but has not yet been validated.
+Shelly BLE RPC is a Home Assistant custom integration for controlling compatible Shelly Gen2, Gen3, and Gen4 devices directly over Bluetooth Low Energy RPC. Firmware 2.0.0 or newer uses Bluetooth bonding. Gen2 devices on 1.x firmware can use the legacy connection mode when their firmware exposes BLE RPC. Gen2 hardware testing is pending.
 
 > [!IMPORTANT]
 > This is an independent community integration and is not affiliated with or supported by Shelly Group or the Home Assistant project.
@@ -67,6 +67,8 @@ Until this repository is included in the default HACS catalog, add it as a custo
 4. Search for **Shelly BLE RPC**.
 
 ## Pairing
+
+For a Gen2 device on 1.x firmware, enable Bluetooth RPC in the Shelly's settings and select the device in Home Assistant. When Home Assistant can read the status and identify it as a Gen2 device on 1.x firmware, the integration connects without initiating Bluetooth pairing. The **Unpair Bluetooth** button is unavailable in this mode. If the device is later upgraded to firmware 2.x, re-add it to enter the Bluetooth pairing flow.
 
 If Home Assistant does not already have a valid Bluetooth bond with the Shelly, the setup flow will prompt you to place the device in Bluetooth pairing mode and retry pairing.
 

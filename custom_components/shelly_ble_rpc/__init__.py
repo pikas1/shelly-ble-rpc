@@ -8,6 +8,7 @@ from homeassistant.core import HomeAssistant
 
 from .const import (
     CONF_ADDRESS,
+    CONF_LEGACY_BLE_RPC,
     PLATFORMS,
     CONF_PAIRING_REQUIRED,
 )
@@ -218,11 +219,12 @@ async def async_setup_entry(
 ) -> bool:
     """Set up Shelly BLE RPC from a config entry."""
     address = entry.data[CONF_ADDRESS]
+    legacy_ble_rpc = entry.data.get(CONF_LEGACY_BLE_RPC, False)
 
     client = ShellyBleRpcClient(
         hass=hass,
         address=address,
-        pair_on_connect=True,
+        pair_on_connect=not legacy_ble_rpc,
     )
 
     coordinator = ShellyBleRpcCoordinator(
@@ -232,6 +234,38 @@ async def async_setup_entry(
         name=entry.title,
     )
 
+    if legacy_ble_rpc:
+        await coordinator.async_config_entry_first_refresh()
+    else:
+        await _async_refresh_with_pairing(hass, entry, client, coordinator, address)
+
+    # Device info is mostly static. Read it once for proper device registry
+    # model/firmware metadata. A failure here should not throw away a working
+    # status connection.
+    try:
+        device_info = await client.get_device_info()
+    except Exception as err:
+        _LOGGER.warning("Unable to read Shelly device information: %s", err)
+        device_info = {}
+
+    entry.runtime_data = ShellyBleRpcRuntimeData(
+        client=client,
+        coordinator=coordinator,
+        device_info=device_info,
+    )
+
+    await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)
+    return True
+
+
+async def _async_refresh_with_pairing(
+    hass: HomeAssistant,
+    entry: ShellyBleRpcConfigEntry,
+    client: ShellyBleRpcClient,
+    coordinator: ShellyBleRpcCoordinator,
+    address: str,
+) -> None:
+    """Refresh device status using the existing Bluetooth bonding policy."""
     # Determine BlueZ's actual pairing state before the first RPC.
     #
     # This is read-only. We do not delete or alter any bond here.
@@ -410,24 +444,6 @@ async def async_setup_entry(
                         "cleared pairing_required flag",
                         entry.title,
                     )
-
-    # Device info is mostly static. Read it once for proper device registry
-    # model/firmware metadata. A failure here should not throw away a working
-    # status connection.
-    try:
-        device_info = await client.get_device_info()
-    except Exception as err:
-        _LOGGER.warning("Unable to read Shelly device information: %s", err)
-        device_info = {}
-
-    entry.runtime_data = ShellyBleRpcRuntimeData(
-        client=client,
-        coordinator=coordinator,
-        device_info=device_info,
-    )
-
-    await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)
-    return True
 
 
 async def async_unload_entry(

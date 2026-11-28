@@ -15,7 +15,7 @@ from .bluez_pairing import (
     async_get_adapter_address_for_device,
     async_remove_bluez_device,
 )
-from .const import CONF_ADDRESS, CONF_PAIRING_REQUIRED
+from .const import CONF_ADDRESS, CONF_LEGACY_BLE_RPC, CONF_PAIRING_REQUIRED
 from .entity import ShellyBleRpcEntity
 
 _LOGGER = logging.getLogger(__name__)
@@ -90,12 +90,10 @@ async def async_setup_entry(
     async_add_entities: AddConfigEntryEntitiesCallback,
 ) -> None:
     """Set up Shelly BLE RPC buttons."""
-    async_add_entities(
-        [
-            ShellyBleRpcRestartButton(entry),
-            ShellyBleRpcUnpairButton(entry),
-        ]
-    )
+    entities = [ShellyBleRpcRestartButton(entry)]
+    if not entry.data.get(CONF_LEGACY_BLE_RPC, False):
+        entities.append(ShellyBleRpcUnpairButton(entry))
+    async_add_entities(entities)
 
 
 class ShellyBleRpcRestartButton(ShellyBleRpcEntity, ButtonEntity):

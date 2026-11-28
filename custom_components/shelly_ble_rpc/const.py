@@ -39,3 +39,4 @@ PAIRING_TIMEOUT = 30
 GATT_CACHE_TIMEOUT = 10
 
 CONF_PAIRING_REQUIRED = "pairing_required"
+CONF_LEGACY_BLE_RPC = "legacy_ble_rpc"

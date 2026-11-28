@@ -27,7 +27,7 @@ class ShellyBleRpcEntity(CoordinatorEntity[ShellyBleRpcCoordinator]):
         self._attr_unique_id = f"{compact_address}_{entity_key}"
 
         info = entry.runtime_data.device_info
-        model = info.get("app") or info.get("model") or "Gen4 BLE RPC device"
+        model = info.get("app") or info.get("model") or "BLE RPC device"
 
         self._attr_device_info = DeviceInfo(
             identifiers={(DOMAIN, address)},

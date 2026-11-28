@@ -13,7 +13,13 @@ from .bluez_pairing import (
     async_bluez_available,
     async_get_pairing_state,
 )
-from .const import CONF_ADDRESS, DEFAULT_NAME, DOMAIN
+from .const import (
+    CONF_ADDRESS,
+    CONF_LEGACY_BLE_RPC,
+    DEFAULT_NAME,
+    DOMAIN,
+    SHELLY_GATT_SERVICE_UUID,
+)
 from .rpc import (
     ShellyBleRpcClient,
     async_bond_via_connection,
@@ -45,6 +51,7 @@ class ShellyBleRpcConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
     def __init__(self) -> None:
         self._pending_name: str | None = None
         self._pending_address: str | None = None
+        self._legacy_ble_rpc = False
         self._pairing_error: Exception | None = None
 
     async def async_step_user(self, user_input=None):
@@ -59,8 +66,11 @@ class ShellyBleRpcConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
         choices = {}
         for info in discovered:
             name = info.name or ""
-            if "shelly" in name.lower():
-                choices[info.address] = f"{name} ({info.address})"
+            if (
+                "shelly" in name.lower()
+                or SHELLY_GATT_SERVICE_UUID in info.service_uuids
+            ):
+                choices[info.address] = f"{name or 'Shelly'} ({info.address})"
 
         if user_input is not None:
             address = user_input[CONF_ADDRESS].strip().upper()
@@ -73,9 +83,9 @@ class ShellyBleRpcConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
                 self._pending_name = user_input[CONF_NAME]
                 self._pending_address = address
 
-                # First try the existing bond with a normal RPC call.
+                # Try RPC without initiating a new Bluetooth bond.
                 try:
-                    await self._validate_existing_connection()
+                    self._legacy_ble_rpc = await self._validate_existing_connection()
                 except Exception as err:
                     _LOGGER.debug(
                         "Existing bond validation for %s failed: %s: %s",
@@ -224,8 +234,8 @@ class ShellyBleRpcConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
 
         return self._create_pending_entry()
 
-    async def _validate_existing_connection(self) -> None:
-        """Verify that an existing bond can complete Shelly.GetStatus."""
+    async def _validate_existing_connection(self) -> bool:
+        """Validate RPC access and detect Gen2 firmware without BLE bonding."""
         client = ShellyBleRpcClient(
             hass=self.hass,
             address=self._pending_address,
@@ -233,6 +243,16 @@ class ShellyBleRpcConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
         )
         try:
             await client.get_status()
+            try:
+                info = await client.get_device_info()
+            except Exception as err:
+                _LOGGER.debug("Unable to read Shelly firmware during setup: %s", err)
+                return False
+            return (
+                isinstance(info, dict)
+                and info.get("gen") == 2
+                and str(info.get("ver", "")).startswith("1.")
+            )
         finally:
             await client.async_shutdown()
 
@@ -294,10 +314,13 @@ class ShellyBleRpcConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
 
     def _create_pending_entry(self):
         """Create a validated config entry."""
+        data = {
+            CONF_NAME: self._pending_name,
+            CONF_ADDRESS: self._pending_address,
+        }
+        if self._legacy_ble_rpc:
+            data[CONF_LEGACY_BLE_RPC] = True
         return self.async_create_entry(
             title=self._pending_name,
-            data={
-                CONF_NAME: self._pending_name,
-                CONF_ADDRESS: self._pending_address,
-            },
+            data=data,
         )
